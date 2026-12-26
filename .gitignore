@@ -70,5 +70,13 @@ backend/build/
 tmp/
 temp/
 
+# Android Release Keystores & Signing Secrets
+*.jks
+*.keystore
+key.properties
+
+# Large APK binaries (distributed via GitHub Releases & FINAL_APK/)
+*.apk
+
 # Local Template Reference (contains its own .git)
 Common-Template/

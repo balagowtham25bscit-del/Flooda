@@ -38,11 +38,11 @@ FLOODA is a college software engineering project designed to assist communities,
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | Flutter (Dart) |
-| **Backend** | C++17 |
-| **Build System** | CMake (Ninja / MinGW Makefiles) |
-| **Communication** | REST API over HTTP using JSON |
-| **Database** | SQLite3 |
+| **Frontend** | Flutter (Dart) + `dart:ffi` |
+| **Backend (Desktop/Web)** | C++17 + Crow (`v1.3.5`) + `nlohmann::json` |
+| **Backend (Android)** | C++17 + Android NDK (`libflooda_native.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64`) |
+| **Build System** | CMake (Ninja) + Gradle |
+| **Database** | SQLite3 (embedded in Android APK & C++ server) |
 | **Version Control** | Git & GitHub |
 
 ---
@@ -51,21 +51,28 @@ FLOODA is a college software engineering project designed to assist communities,
 
 ```text
 FLOODA/
-├── frontend/                   # Flutter (Dart) client application
-├── backend/                    # C++17 Crow REST API server with CMake & SQLite3
-│   ├── include/                # C++ header files (database.hpp, routes.hpp)
-│   ├── src/                    # C++ source files (main.cpp, database.cpp, routes.cpp)
-│   └── CMakeLists.txt          # CMake build configuration (fetches Crow v1.3.5)
+├── frontend/                   # Flutter (Dart) client application + Android NDK bridge
+├── backend/                    # C++17 Crow REST API & FFI native library
+│   ├── include/                # C++ headers (database.hpp, routes.hpp, flooda_ffi.h)
+│   ├── src/                    # C++ sources (main.cpp, database.cpp, routes.cpp, flooda_ffi.cpp)
+│   ├── third_party/            # Vendored SQLite3 amalgamation & nlohmann/json
+│   └── CMakeLists.txt          # CMake build configuration
+├── FINAL_APK/                  # Final verified universal Android APK & helpers
+│   ├── Final_App.apk           # Standalone signed release APK (arm64-v8a, armeabi-v7a, x86_64)
+│   ├── OPEN_APK_FOLDER.bat     # Double-click to open FINAL_APK folder
+│   ├── BUILD_APK.bat           # Double-click to rebuild release APK
+│   ├── APK_TEST_REPORT.txt     # Build, signature, and verification report
+│   └── APK_INSTALL_GUIDE.txt   # Mobile installation guide
 ├── database/                   # SQLite schema (schema.sql) and runtime DB
 ├── documentation/              # Flood preparedness guide and project docs
-├── preview/                    # Interactive iPhone-frame preview (index.html, RunPreview.bat)
-├── localweb/                   # Local full-stack web launcher (RunLocalWeb.bat)
+├── preview/                    # Interactive iPhone 16 Pro Max preview (index.html, RunPreview.bat)
+├── localweb/                   # Local full-stack web launcher in iPhone frame (RunLocalWeb.bat)
 ├── downloadable-application/   # Sharable release Android build (FLOOD.apk)
 ├── scripts/                    # Validation & automation scripts (run_all_checks.ps1)
 ├── testing/                    # Test plans and verification notes
 ├── FLOODA_Launcher.bat         # Main interactive Windows launcher
-├── .gitignore                  # Git ignore rules for Flutter, C++, CMake, and SQLite
-└── README.md                   # Project overview and setup instructions
+├── .gitignore                  # Git ignore rules (build outputs, *.db, *.jks keystores)
+└── README.md                   # Project overview, features, and setup instructions
 ```
 
 ---

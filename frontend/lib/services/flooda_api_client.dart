@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/flooda_models.dart';
+import 'flooda_native_bridge.dart';
 
 class ApiException implements Exception {
   const ApiException(
@@ -21,25 +21,31 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// REST API client connecting Flutter to the FLOODA C++ Crow backend.
+/// REST API client connecting Flutter to the FLOODA C++ backend.
+/// On Android, uses the bundled C++ NDK + SQLite library via FFI (no laptop/localhost required).
+/// On Web/Desktop or when FLOODA_API_URL is set, communicates over HTTP JSON.
 class FloodaApiClient {
   FloodaApiClient({
     String? baseUrl,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 4),
-  }) : baseUrl = baseUrl ?? _resolveDefaultBaseUrl(),
+  }) : _useNativeFfi =
+           httpClient == null &&
+           baseUrl == null &&
+           const String.fromEnvironment('FLOODA_API_URL').isEmpty &&
+           FloodaNativeBridge.isSupported,
+       baseUrl = baseUrl ?? _resolveDefaultBaseUrl(),
        _client = httpClient ?? http.Client();
 
+  final bool _useNativeFfi;
   final String baseUrl;
   final http.Client _client;
   final Duration timeout;
+  final FloodaNativeBridge? _nativeBridge = null;
 
   static String _resolveDefaultBaseUrl() {
     const envUrl = String.fromEnvironment('FLOODA_API_URL');
     if (envUrl.isNotEmpty) return envUrl;
-    if (!kIsWeb && Platform.isAndroid) {
-      return 'http://10.0.2.2:8080';
-    }
     return 'http://127.0.0.1:8080';
   }
 
@@ -47,6 +53,23 @@ class FloodaApiClient {
     final parsed = Uri.parse('$baseUrl$path');
     if (queryParameters == null || queryParameters.isEmpty) return parsed;
     return parsed.replace(queryParameters: queryParameters);
+  }
+
+  Future<Map<String, dynamic>> _callNative(
+    Future<Map<String, dynamic>> Function(FloodaNativeBridge bridge) fn,
+  ) async {
+    try {
+      final bridge = _nativeBridge ?? await FloodaNativeBridge.ensureInitialized();
+      final res = await fn(bridge);
+      if (res.containsKey('error')) {
+        throw ApiException(res['error'].toString(), statusCode: 500);
+      }
+      return res;
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Native C++ backend error: $e');
+    }
   }
 
   Future<Map<String, dynamic>> _send(
@@ -93,13 +116,23 @@ class FloodaApiClient {
   }
 
   Future<Map<String, dynamic>> checkHealth() {
+    if (_useNativeFfi) return _callNative((b) => b.checkHealth());
     return _send(() => _client.get(_uri('/api/health')));
   }
 
   Future<List<FloodAlert>> fetchAlerts({String? severity}) async {
-    final params = <String, String>{};
-    if (severity != null && severity.isNotEmpty) params['severity'] = severity;
-    final data = await _send(() => _client.get(_uri('/api/alerts', params)));
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.getAlerts(severity))
+        : await _send(
+            () => _client.get(
+              _uri(
+                '/api/alerts',
+                (severity != null && severity.isNotEmpty)
+                    ? {'severity': severity}
+                    : null,
+              ),
+            ),
+          );
     final list = data['alerts'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -114,7 +147,11 @@ class FloodaApiClient {
     final params = <String, String>{};
     if (onlyOpen) params['open'] = 'true';
     if (onlyMedical) params['medical'] = 'true';
-    final data = await _send(() => _client.get(_uri('/api/shelters', params)));
+    final data = _useNativeFfi
+        ? await _callNative(
+            (b) => b.getShelters(onlyOpen: onlyOpen, onlyMedical: onlyMedical),
+          )
+        : await _send(() => _client.get(_uri('/api/shelters', params)));
     final list = data['shelters'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -123,7 +160,9 @@ class FloodaApiClient {
   }
 
   Future<List<ChecklistItem>> fetchChecklist() async {
-    final data = await _send(() => _client.get(_uri('/api/checklist')));
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.getChecklist())
+        : await _send(() => _client.get(_uri('/api/checklist')));
     final list = data['items'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -132,6 +171,10 @@ class FloodaApiClient {
   }
 
   Future<void> updateChecklistItem(String id, bool isCompleted) async {
+    if (_useNativeFfi) {
+      await _callNative((b) => b.updateChecklistItem(id, isCompleted));
+      return;
+    }
     await _send(
       () => _client.patch(
         _uri('/api/checklist/$id'),
@@ -142,13 +185,15 @@ class FloodaApiClient {
   }
 
   Future<List<ChecklistItem>> resetChecklist(String mode) async {
-    final data = await _send(
-      () => _client.post(
-        _uri('/api/checklist/reset'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'mode': mode}),
-      ),
-    );
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.resetChecklist(mode))
+        : await _send(
+            () => _client.post(
+              _uri('/api/checklist/reset'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'mode': mode}),
+            ),
+          );
     final list = data['items'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -165,7 +210,11 @@ class FloodaApiClient {
     if (query != null && query.isNotEmpty) params['q'] = query;
     if (category != null && category.isNotEmpty) params['category'] = category;
     if (phase != null && phase.isNotEmpty) params['phase'] = phase;
-    final data = await _send(() => _client.get(_uri('/api/articles', params)));
+    final data = _useNativeFfi
+        ? await _callNative(
+            (b) => b.getArticles(query: query, category: category, phase: phase),
+          )
+        : await _send(() => _client.get(_uri('/api/articles', params)));
     final list = data['articles'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -179,16 +228,18 @@ class FloodaApiClient {
     required double waterLevelMeters,
     String reporterName = 'Resident',
   }) {
+    final payload = {
+      'zone': zone,
+      'description': description,
+      'water_level_meters': waterLevelMeters,
+      'reporter_name': reporterName,
+    };
+    if (_useNativeFfi) return _callNative((b) => b.submitIncident(payload));
     return _send(
       () => _client.post(
         _uri('/api/incidents'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'zone': zone,
-          'description': description,
-          'water_level_meters': waterLevelMeters,
-          'reporter_name': reporterName,
-        }),
+        body: jsonEncode(payload),
       ),
     );
   }
@@ -201,24 +252,28 @@ class FloodaApiClient {
     double longitude = 0.0,
     String notes = '',
   }) {
+    final payload = {
+      'zone': zone,
+      'reporter_name': reporterName,
+      'phone': phone,
+      'latitude': latitude,
+      'longitude': longitude,
+      'notes': notes,
+    };
+    if (_useNativeFfi) return _callNative((b) => b.submitSos(payload));
     return _send(
       () => _client.post(
         _uri('/api/sos'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'zone': zone,
-          'reporter_name': reporterName,
-          'phone': phone,
-          'latitude': latitude,
-          'longitude': longitude,
-          'notes': notes,
-        }),
+        body: jsonEncode(payload),
       ),
     );
   }
 
   Future<List<UserActivityEntry>> fetchActivity() async {
-    final data = await _send(() => _client.get(_uri('/api/activity')));
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.getActivity())
+        : await _send(() => _client.get(_uri('/api/activity')));
     final list = data['activity'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -230,6 +285,10 @@ class FloodaApiClient {
     required String actionType,
     required String detail,
   }) async {
+    if (_useNativeFfi) {
+      await _callNative((b) => b.logActivity(actionType, detail));
+      return;
+    }
     await _send(
       () => _client.post(
         _uri('/api/activity'),
@@ -247,7 +306,9 @@ class FloodaApiClient {
     if (category != null && category.isNotEmpty && category != 'All') {
       params['category'] = category;
     }
-    final data = await _send(() => _client.get(_uri('/api/community', params)));
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.getCommunityPosts(category))
+        : await _send(() => _client.get(_uri('/api/community', params)));
     final list = data['posts'] as List<dynamic>? ?? const [];
     return list
         .whereType<Map<String, dynamic>>()
@@ -262,26 +323,29 @@ class FloodaApiClient {
     required String title,
     required String message,
   }) async {
-    final data = await _send(
-      () => _client.post(
-        _uri('/api/community'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'author_name': authorName,
-          'zone': zone,
-          'category': category,
-          'title': title,
-          'message': message,
-        }),
-      ),
-    );
+    final payload = {
+      'author_name': authorName,
+      'zone': zone,
+      'category': category,
+      'title': title,
+      'message': message,
+    };
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.createCommunityPost(payload))
+        : await _send(
+            () => _client.post(
+              _uri('/api/community'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode(payload),
+            ),
+          );
     return CommunityPost.fromJson(data);
   }
 
   Future<int> markCommunityPostHelpful(int id) async {
-    final data = await _send(
-      () => _client.post(_uri('/api/community/$id/helpful')),
-    );
+    final data = _useNativeFfi
+        ? await _callNative((b) => b.incrementHelpful(id))
+        : await _send(() => _client.post(_uri('/api/community/$id/helpful')));
     return (data['helpful_count'] as num?)?.toInt() ?? 0;
   }
 }

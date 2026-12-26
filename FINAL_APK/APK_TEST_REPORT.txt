@@ -1,0 +1,40 @@
+FLOODA - ANDROID RELEASE APK BUILD & TEST REPORT
+================================================
+Date: 2026-12-26
+APK File: E:\Flooda\FINAL_APK\Final_App.apk
+Package ID: com.flooda.flooda
+Version: 1.0.0 (versionCode 1)
+Min SDK: 24 (Android 7.0) | Target SDK: 36 (Android 16)
+Label: FLOODA
+
+1. NATIVE C++ BACKEND & STANDALONE INTEGRATION
+- Integrated C++17 database backend (backend/src/database.cpp + flooda_ffi.cpp)
+  with vendored SQLite3 (3.49.1) and nlohmann::json via Android NDK 28.2.13676358.
+- Bundled libflooda_native.so inside the APK for all 3 ABIs:
+  * lib/arm64-v8a/libflooda_native.so
+  * lib/armeabi-v7a/libflooda_native.so
+  * lib/x86_64/libflooda_native.so
+- On Android, FloodaApiClient routes requests directly to FloodaNativeBridge
+  (dart:ffi + SQLite stored in app support directory) with zero laptop or
+  localhost/127.0.0.1/10.0.2.2 dependency.
+
+2. AUTOMATED CODE & TEST CHECKS
+- flutter doctor -v: Android toolchain (SDK 36.0.0, JDK 17) OK.
+- flutter analyze: No issues found!
+- flutter test: 6/6 tests passed (API client + widget UI tests).
+- flutter build apk --release: Succeeded (59.7 MB universal APK).
+
+3. APK SIGNATURE & PACKAGE VERIFICATION
+- apksigner verify --verbose --print-certs: VERIFIES
+  * APK Signature Scheme v2: true
+  * Signer: CN=FLOODA, OU=DisasterMgmt, O=FLOODA, L=City, ST=State, C=IN
+  * SHA-256: f667257ae096a4f2ec79d485a3f180afe07c8e588d5a8fe11be73f87c3b62e29
+- aapt2 dump badging:
+  * Permissions: INTERNET, ACCESS_NETWORK_STATE
+  * Native ABIs: arm64-v8a, armeabi-v7a, x86_64
+
+4. DEVICE / EMULATOR TESTING STATUS
+- adb devices: No physical Android device attached.
+- emulator -list-avds: No Android Virtual Device (AVD) configured.
+- Physical device / Logcat runtime verification could not be executed in this
+  environment because no Android hardware or AVD is connected.

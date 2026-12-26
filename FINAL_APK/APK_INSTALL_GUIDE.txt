@@ -1,0 +1,27 @@
+FLOODA - MOBILE APK INSTALLATION GUIDE
+=======================================
+
+File to Share / Install:
+  Final_App.apk  (inside E:\Flooda\FINAL_APK\)
+
+OPTION 1: Transfer via USB Cable
+1. Connect your Android phone to your PC via USB.
+2. Copy "Final_App.apk" to your phone's "Downloads" folder.
+3. On your phone, open the Files app -> Downloads -> tap "Final_App.apk".
+4. If prompted, tap "Settings" -> enable "Allow from this source" for Files.
+5. Tap "Install" and then "Open".
+
+OPTION 2: Transfer via Quick Share / Bluetooth / WhatsApp / Drive
+1. Send "Final_App.apk" to your Android phone using Quick Share, Bluetooth,
+   Google Drive, or any file-sharing app.
+2. Open the downloaded file on your phone and tap "Install".
+
+OPTION 3: Install via ADB (Developers)
+1. Enable USB Debugging on your Android phone.
+2. Run:
+   adb install -r E:\Flooda\FINAL_APK\Final_App.apk
+
+NOTES:
+- Works 100% standalone and offline on your phone without your laptop running.
+- If an older debug build of FLOODA is already installed on the phone with a
+  different signature, uninstall the old app first before installing Final_App.apk.
