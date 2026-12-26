@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLOODA — Mobile Web App (iPhone 16 Pro Max)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      min-height: 100vh;
+      background: radial-gradient(circle at top left, #0f294a, #060d18 65%);
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px;
+      gap: 14px;
+      overflow-x: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 16px;
+      border-radius: 999px;
+      backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+
+    .toolbar-title {
+      font-weight: 800;
+      font-size: 13px;
+      color: #90E0EF;
+      letter-spacing: 0.3px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6EE7B7;
+    }
+    .status-pill.offline {
+      background: rgba(245, 158, 11, 0.18);
+      color: #FCD34D;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .toolbar button, .toolbar a {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .toolbar button:hover, .toolbar a:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .phone-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: top center;
+      transition: transform 0.2s ease;
+    }
+
+    /* iPhone 16 Pro Max Chassis (430x932 viewport) */
+    .iphone-frame {
+      width: 458px;
+      height: 960px;
+      background: linear-gradient(145deg, #2C2C2E, #161618);
+      border-radius: 60px;
+      padding: 14px;
+      box-shadow:
+        0 35px 80px rgba(0, 0, 0, 0.72),
+        inset 0 0 0 2px #48484A,
+        inset 0 0 0 6px #000;
+      position: relative;
+      display: flex;
+    }
+
+    .btn-action, .btn-vol-up, .btn-vol-down, .btn-power {
+      position: absolute;
+      background: #3A3A3C;
+      border-radius: 3px;
+    }
+    .btn-action { left: -4px; top: 155px; width: 4px; height: 34px; }
+    .btn-vol-up { left: -4px; top: 210px; width: 4px; height: 60px; }
+    .btn-vol-down { left: -4px; top: 284px; width: 4px; height: 60px; }
+    .btn-power { right: -4px; top: 240px; width: 4px; height: 92px; }
+
+    .iphone-screen {
+      flex: 1;
+      background: #09111E;
+      border-radius: 46px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dynamic-island {
+      width: 114px;
+      height: 30px;
+      background: #000;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+    }
+    .dynamic-island::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #1e3a8a, #050505);
+    }
+
+    .app-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #F4F7FB;
+      flex: 1;
+    }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: #09111E;
+      color: #E2E8F0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+    .loading-overlay.hidden { display: none; }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid rgba(144, 224, 239, 0.25);
+      border-top-color: #00B4D8;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span class="toolbar-title">FLOODA • Flutter Web in iPhone 16 Pro Max (430×932)</span>
+    <span id="api-status" class="status-pill offline"><span class="status-dot"></span>Checking API...</span>
+    <button onclick="reloadApp()">Reload App</button>
+    <button onclick="toggleScale()">Fit / 100% Scale</button>
+    <a href="http://127.0.0.1:8085" target="_blank" rel="noopener">Open Fullscreen</a>
+  </div>
+
+  <div id="phone-stage" class="phone-stage">
+    <div class="iphone-frame">
+      <div class="btn-action"></div>
+      <div class="btn-vol-up"></div>
+      <div class="btn-vol-down"></div>
+      <div class="btn-power"></div>
+      <div class="iphone-screen">
+        <div class="dynamic-island"></div>
+        <div id="loading-overlay" class="loading-overlay">
+          <div class="spinner"></div>
+          <strong>Starting FLOODA Flutter Web...</strong>
+          <span style="font-size:12px;color:#94A3B8;">Connecting to http://127.0.0.1:8085</span>
+        </div>
+        <iframe
+          id="flutter-frame"
+          class="app-iframe"
+          src="http://127.0.0.1:8085"
+          title="FLOODA Flutter Web App"
+          onload="document.getElementById('loading-overlay').classList.add('hidden')"
+        ></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let fitToScreen = true;
+    function applyScale() {
+      const stage = document.getElementById('phone-stage');
+      if (!fitToScreen) {
+        stage.style.transform = 'scale(1)';
+        return;
+      }
+      const availH = window.innerHeight - 96;
+      const availW = window.innerWidth - 32;
+      const scale = Math.min(1, availH / 960, availW / 458);
+      stage.style.transform = `scale(${scale.toFixed(3)})`;
+    }
+    function toggleScale() {
+      fitToScreen = !fitToScreen;
+      applyScale();
+    }
+    window.addEventListener('resize', applyScale);
+    applyScale();
+
+    function reloadApp() {
+      const frame = document.getElementById('flutter-frame');
+      document.getElementById('loading-overlay').classList.remove('hidden');
+      frame.src = 'http://127.0.0.1:8085/?t=' + Date.now();
+    }
+
+    async function checkBackend() {
+      const pill = document.getElementById('api-status');
+      try {
+        const res = await fetch('http://127.0.0.1:8080/api/health');
+        if (res.ok) {
+          const data = await res.json();
+          pill.classList.remove('offline');
+          pill.innerHTML = `<span class="status-dot"></span>C++ API Online (SQLite ${data.sqlite_version})`;
+          return;
+        }
+      } catch {}
+      pill.classList.add('offline');
+      pill.innerHTML = '<span class="status-dot"></span>C++ API Offline (Offline Mode)';
+    }
+    checkBackend();
+    setInterval(checkBackend, 6000);
+  </script>
+</body>
+</html>

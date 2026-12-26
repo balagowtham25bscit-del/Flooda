@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLOODA — Interactive iPhone Preview</title>
+  <style>
+    :root {
+      --ocean-deep: #0A4D8C;
+      --hydro-blue: #0077B6;
+      --aqua-cyan: #00B4D8;
+      --sky-mist: #90E0EF;
+      --safe: #10B981;
+      --watch: #F59E0B;
+      --warning: #F97316;
+      --critical: #EF4444;
+      --bg: #F4F7FB;
+      --surface: #FFFFFF;
+      --surface-alt: #EAF1F8;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+    }
+
+    body.dark-phone {
+      --bg: #09111E;
+      --surface: #111C2E;
+      --surface-alt: #18263D;
+      --border: #233552;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      min-height: 100vh;
+      background: radial-gradient(circle at top left, #0f294a, #060d18 65%);
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 16px;
+      border-radius: 999px;
+      backdrop-filter: blur(10px);
+    }
+
+    .toolbar-title {
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      color: #90E0EF;
+    }
+
+    .toolbar button {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .toolbar button:hover { background: rgba(255, 255, 255, 0.2); }
+
+    /* iPhone 16 Pro Max Frame (430x932 viewport) */
+    .phone-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: top center;
+      transition: transform 0.2s ease;
+    }
+
+    .iphone-frame {
+      width: 458px;
+      height: 960px;
+      background: linear-gradient(145deg, #2C2C2E, #161618);
+      border-radius: 60px;
+      padding: 14px;
+      box-shadow:
+        0 35px 80px rgba(0, 0, 0, 0.7),
+        inset 0 0 0 2px #48484A,
+        inset 0 0 0 6px #000;
+      position: relative;
+      display: flex;
+    }
+
+    /* Side Hardware Buttons (Pro Max Titanium Chassis) */
+    .btn-action, .btn-vol-up, .btn-vol-down, .btn-power {
+      position: absolute;
+      background: #3A3A3C;
+      border-radius: 3px;
+    }
+    .btn-action { left: -4px; top: 155px; width: 4px; height: 34px; }
+    .btn-vol-up { left: -4px; top: 210px; width: 4px; height: 60px; }
+    .btn-vol-down { left: -4px; top: 284px; width: 4px; height: 60px; }
+    .btn-power { right: -4px; top: 240px; width: 4px; height: 92px; }
+
+    .iphone-screen {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 46px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Status Bar & Dynamic Island */
+    .status-bar {
+      height: 48px;
+      padding: 12px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      position: relative;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .dynamic-island {
+      width: 112px;
+      height: 30px;
+      background: #000;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+    }
+    .dynamic-island::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #1e3a8a, #050505);
+    }
+
+    .app-header {
+      padding: 8px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: rgba(0, 119, 182, 0.14);
+      color: var(--hydro-blue);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+    }
+    .icon-btn:hover { background: var(--surface-alt); }
+
+    .screen-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 16px 84px;
+      scrollbar-width: none;
+    }
+    .screen-body::-webkit-scrollbar { display: none; }
+
+    /* Hero Wave Card */
+    .hero-card {
+      border-radius: 24px;
+      background: linear-gradient(135deg, var(--ocean-deep), var(--hydro-blue), #0096C7);
+      color: #fff;
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .hero-wave {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 60px;
+      opacity: 0.25;
+      pointer-events: none;
+      animation: waveMove 4s ease-in-out infinite alternate;
+    }
+    @keyframes waveMove {
+      from { transform: translateX(-10px); }
+      to { transform: translateX(10px); }
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(0, 0, 0, 0.26);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--watch);
+      animation: pulse 1.4s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    .hero-zone { font-size: 12px; color: rgba(255,255,255,0.8); font-weight: 600; }
+    .hero-title { font-size: 21px; font-weight: 800; margin: 4px 0 14px; }
+
+    .metrics-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .metric-pill {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 11px;
+    }
+    .metric-pill span { display: block; font-size: 9px; opacity: 0.8; }
+    .metric-pill strong { font-size: 12px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 14px; font-weight: 800; }
+    .card-sub { font-size: 12px; color: var(--muted); }
+
+    .progress-bar {
+      height: 9px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--safe);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .quick-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text);
+      transition: transform 0.1s;
+    }
+    .quick-tile:active { transform: scale(0.96); }
+    .quick-tile .qt-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+    .quick-tile strong { display: block; font-size: 13px; }
+    .quick-tile span { font-size: 11px; color: var(--muted); }
+
+    .chips-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: rgba(0, 119, 182, 0.14);
+      border-color: var(--hydro-blue);
+      color: var(--hydro-blue);
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .check-item.done strong { text-decoration: line-through; opacity: 0.7; }
+    .check-box {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--muted);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .check-item.done .check-box {
+      background: var(--safe);
+      border-color: var(--safe);
+      color: #fff;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    /* Floating SOS */
+    .sos-fab {
+      position: absolute;
+      right: 16px;
+      bottom: 82px;
+      background: var(--critical);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.45);
+      cursor: pointer;
+      z-index: 6;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      height: 68px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn.active { color: var(--hydro-blue); font-weight: 800; }
+    .nav-btn span.ni { font-size: 17px; }
+
+    .home-indicator {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 4px;
+      background: var(--muted);
+      opacity: 0.45;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    /* Modal Sheet inside iPhone */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: flex-end;
+      z-index: 20;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-height: 78%;
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      padding: 18px 18px 28px;
+      overflow-y: auto;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--hydro-blue);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .btn-danger { background: var(--critical); }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span class="toolbar-title">FLOODA • iPhone 16 Pro Max (430×932)</span>
+    <button onclick="toggleTheme()">Toggle Light / Dark</button>
+    <button onclick="toggleScale()">Fit / 100% Scale</button>
+    <button onclick="resetChecklist('defaults')">Reset Checklist</button>
+  </div>
+
+  <div id="phone-stage" class="phone-stage">
+    <div class="iphone-frame">
+      <div class="btn-action"></div>
+      <div class="btn-vol-up"></div>
+      <div class="btn-vol-down"></div>
+      <div class="btn-power"></div>
+      <div class="iphone-screen">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="dynamic-island"></div>
+        <span>5G • 100%</span>
+      </div>
+
+      <div class="app-header">
+        <div class="brand">
+          <div class="brand-icon">💧</div>
+          <span id="page-title">FLOODA</span>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" title="Activity Log" onclick="openActivity()">🕒</button>
+          <button class="icon-btn" title="Search Guides" onclick="switchTab(3)">🔍</button>
+          <button class="icon-btn" title="Alerts" onclick="switchTab(4)">🔔</button>
+        </div>
+      </div>
+
+      <div id="screen-body" class="screen-body"></div>
+
+      <button class="sos-fab" onclick="openSos()">🆘 SOS</button>
+
+      <nav class="bottom-nav">
+        <button class="nav-btn active" onclick="switchTab(0)"><span class="ni">🏠</span>Home</button>
+        <button class="nav-btn" onclick="switchTab(1)"><span class="ni">🏫</span>Shelters</button>
+        <button class="nav-btn" onclick="switchTab(2)"><span class="ni">✅</span>Prepare</button>
+        <button class="nav-btn" onclick="switchTab(3)"><span class="ni">📘</span>Guides</button>
+        <button class="nav-btn" onclick="switchTab(4)"><span class="ni">⚠️</span>Alerts</button>
+      </nav>
+      <div class="home-indicator"></div>
+
+      <div id="sheet-backdrop" class="sheet-backdrop" onclick="closeSheet(event)">
+        <div class="sheet" id="sheet-content" onclick="event.stopPropagation()"></div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'flooda_preview_completed_v1';
+    const ACTIVITY_KEY = 'flooda_preview_activity_v1';
+
+    const DEFAULT_CHECKLIST = [
+      { id: 'c1', title: '72-Hour Drinking Water (1 gal / person / day)', sub: 'Ready.gov: 1 gallon (~3.8 L) per person/day for 3 days', cat: 'Essentials', done: true },
+      { id: 'c2', title: 'Waterproof Document Pouch & Small Cash', sub: 'IDs, insurance copies, medical records & cash', cat: 'Documents', done: true },
+      { id: 'c3', title: '3-Day Non-Perishable Food & Can Opener', sub: 'Ready-to-eat canned/dry food + manual can opener', cat: 'Essentials', done: false },
+      { id: 'c4', title: 'NOAA / Hand-Crank Radio & Power Bank', sub: 'Weather radio, flashlight & charged backup battery', cat: 'Power', done: false },
+      { id: 'c5', title: 'First-Aid Kit & 7-Day Medications', sub: 'Prescriptions, bandages, antiseptic & ORS', cat: 'Medical', done: false },
+      { id: 'c6', title: 'Multi-Tool & Utility Shutoff Check', sub: 'Gas/water wrench & dry main breaker check', cat: 'Home Safety', done: false },
+      { id: 'c7', title: '2 Mapped Evacuation Routes', sub: 'Higher-ground routes away from floodplains', cat: 'Evacuation', done: false }
+    ];
+
+    const SHELTERS = [
+      { name: 'Central High School Relief Camp', addr: '142 Oakridge Ave, Zone C', dist: '1.2 km', beds: '105 beds free', pct: 58, open: true, med: true },
+      { name: 'St. Jude Community Hall', addr: '88 Highland Rd, Zone D', dist: '2.4 km', beds: '28 beds free', pct: 77, open: true, med: true },
+      { name: 'Municipal Indoor Stadium', addr: '15 Civic Center Blvd, Zone B', dist: '3.8 km', beds: '90 beds free', pct: 82, open: true, med: true },
+      { name: 'Harbor Youth Center', addr: '4 Pier Road, Zone A', dist: '4.5 km', beds: '0 beds free', pct: 100, open: false, med: false }
+    ];
+
+    const ARTICLES = [
+      { id: 'art1', title: "Turn Around, Don't Drown: Water Depth Hazards", cat: 'During Flood', phase: 'During', src: 'NWS', body: 'Just 6 inches (15 cm) of fast-moving water can knock an adult down and stall passenger cars. 12 inches (30 cm) can float and sweep away most vehicles.' },
+      { id: 'art2', title: 'Building a 72-Hour Flood Emergency Go-Bag', cat: 'Preparedness', phase: 'Before', src: 'Ready.gov / FEMA', body: 'Store 1 gallon (~3.8 L) of water per person per day for 3+ days, non-perishable food, manual can opener, weather radio, flashlight, 7-day medications, and waterproof documents.' },
+      { id: 'art3', title: 'Pre-Mapping Two Evacuation Routes', cat: 'Evacuation', phase: 'Before', src: 'Ready.gov', body: 'Map at least two higher-ground routes away from low bridges and floodplains. Share your family meeting point ahead of time.' },
+      { id: 'art4', title: 'Electrical & Gas Safety During Flooding', cat: 'During Flood', phase: 'During', src: 'Ready.gov / FEMA', body: 'Never touch electrical panels or appliances while standing in water. Shut off main power/gas only if dry and safe.' },
+      { id: 'art5', title: 'Safe Drinking Water & Food After a Flood', cat: 'Health & Water', phase: 'After', src: 'CDC / Red Cross', body: 'Boil tap water for at least 1 minute until cleared safe. Discard perishable food or medicines exposed to floodwater.' },
+      { id: 'art6', title: 'Post-Flood Cleanup, Mold Prevention & Claims', cat: 'Recovery', phase: 'After', src: 'Ready.gov / FEMA', body: 'Return only after official clearance. Photograph damage before cleanup and dry wet surfaces within 24–48 hours to prevent mold.' }
+    ];
+
+    const ALERTS = [
+      { title: 'River Basin Water Level Rising', zone: 'Zone B • East Riverbank', sev: 'WARNING', color: '#F97316', level: '3.4 m', time: '8m ago', desc: 'Upstream gauge rose +0.45m in 2 hours. Low-lying roads may flood.' },
+      { title: 'Flash Flood Emergency Advisory', zone: 'Zone A • Harbor District', sev: 'CRITICAL', color: '#EF4444', level: '4.2 m', time: '24m ago', desc: 'Heavy rainfall (>65 mm/hr) with high tide. Move vehicles to higher ground.' },
+      { title: 'Storm Drain Maintenance Complete', zone: 'Zone C • Central Market', sev: 'WATCH', color: '#F59E0B', level: '1.8 m', time: '1h ago', desc: 'Primary drainage pumps at 100% capacity. Water receding steadily.' },
+      { title: 'North Ridge Reservoir Normal', zone: 'Zone D • North Ridge', sev: 'SAFE', color: '#10B981', level: '1.1 m', time: '3h ago', desc: 'Spillway gates closed. Outflow within normal limits.' }
+    ];
+
+    let state = {
+      tab: 0,
+      safetyPhase: 'Before',
+      prepareSection: 'Kit',
+      shelterOpenOnly: false,
+      shelterMedOnly: false,
+      searchQuery: '',
+      articleCat: 'All',
+      checklist: loadChecklist(),
+      activity: loadActivity()
+    };
+
+    function loadChecklist() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (Array.isArray(saved)) {
+          return DEFAULT_CHECKLIST.map(i => ({ ...i, done: saved.includes(i.id) }));
+        }
+      } catch {}
+      return DEFAULT_CHECKLIST.map(i => ({ ...i }));
+    }
+
+    function saveChecklist() {
+      const doneIds = state.checklist.filter(i => i.done).map(i => i.id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(doneIds));
+    }
+
+    function loadActivity() {
+      try {
+        return JSON.parse(localStorage.getItem(ACTIVITY_KEY)) || [];
+      } catch { return []; }
+    }
+
+    function logActivity(type, detail) {
+      state.activity.unshift({ type, detail, time: new Date().toLocaleTimeString() });
+      state.activity = state.activity.slice(0, 30);
+      localStorage.setItem(ACTIVITY_KEY, JSON.stringify(state.activity));
+    }
+
+    function toggleItem(id) {
+      state.checklist = state.checklist.map(i => {
+        if (i.id === id) {
+          const next = !i.done;
+          logActivity('checklist_toggle', `${i.title} (${next ? 'done' : 'pending'})`);
+          return { ...i, done: next };
+        }
+        return i;
+      });
+      saveChecklist();
+      render();
+    }
+
+    function resetChecklist(mode) {
+      if (mode === 'clear') {
+        state.checklist = state.checklist.map(i => ({ ...i, done: false }));
+        logActivity('checklist_reset', 'Cleared all progress');
+      } else {
+        state.checklist = DEFAULT_CHECKLIST.map(i => ({ ...i }));
+        logActivity('checklist_reset', 'Restored defaults');
+      }
+      saveChecklist();
+      render();
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle('dark-phone');
+    }
+
+    let fitToScreen = true;
+    function applyScale() {
+      const stage = document.getElementById('phone-stage');
+      if (!fitToScreen) {
+        stage.style.transform = 'scale(1)';
+        return;
+      }
+      const availH = window.innerHeight - 100;
+      const scale = Math.min(1, availH / 960);
+      stage.style.transform = `scale(${scale.toFixed(3)})`;
+    }
+    function toggleScale() {
+      fitToScreen = !fitToScreen;
+      applyScale();
+    }
+    window.addEventListener('resize', applyScale);
+    applyScale();
+
+    function switchTab(idx) {
+      state.tab = idx;
+      const titles = ['FLOODA', 'Relief Shelters', 'Safety Checklist', 'Safety Guides', 'Live Alerts'];
+      document.getElementById('page-title').textContent = titles[idx];
+      document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+      render();
+    }
+
+    function openSheet(html) {
+      document.getElementById('sheet-content').innerHTML = html;
+      document.getElementById('sheet-backdrop').classList.add('open');
+    }
+
+    function closeSheet(e) {
+      if (!e || e.target.id === 'sheet-backdrop') {
+        document.getElementById('sheet-backdrop').classList.remove('open');
+      }
+    }
+
+    function openSos() {
+      openSheet(`
+        <h3 style="margin-bottom:6px;color:#EF4444;">🆘 Emergency SOS Dispatch</h3>
+        <p class="card-sub" style="margin-bottom:12px;">Sends GPS & distress alert to FLOODA responders.</p>
+        <input id="sos-zone" class="search-input" value="Zone B • East Riverbank" placeholder="Zone / Location" />
+        <button class="btn-primary btn-danger" onclick="submitSos()">Send Emergency SOS</button>
+      `);
+    }
+
+    function submitSos() {
+      const zone = document.getElementById('sos-zone').value || 'Zone B';
+      logActivity('sos_dispatched', `SOS queued for ${zone}`);
+      closeSheet();
+      alert(`SOS dispatched for ${zone} (logged locally & ready for C++ API).`);
+    }
+
+    function openActivity() {
+      const rows = state.activity.length
+        ? state.activity.map(a => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;"><strong>${a.detail}</strong><div class="card-sub">${a.type} • ${a.time}</div></div>`).join('')
+        : '<p class="card-sub">No activity recorded yet.</p>';
+      openSheet(`<h3 style="margin-bottom:6px;">🕒 Recent User Activity</h3><p class="card-sub" style="margin-bottom:10px;">Persisted locally in browser storage.</p>${rows}`);
+    }
+
+    function openArticle(id) {
+      const a = ARTICLES.find(x => x.id === id);
+      if (!a) return;
+      logActivity('article_viewed', a.title);
+      openSheet(`
+        <span class="badge" style="background:rgba(0,119,182,0.14);color:#0077B6;">${a.cat} • ${a.phase} Flood</span>
+        <h3 style="margin:10px 0 6px;">${a.title}</h3>
+        <p class="card-sub" style="margin-bottom:12px;">Source: ${a.src}</p>
+        <p style="font-size:13px;line-height:1.55;">${a.body}</p>
+      `);
+    }
+
+    function render() {
+      const body = document.getElementById('screen-body');
+      const done = state.checklist.filter(i => i.done).length;
+      const total = state.checklist.length;
+      const pct = Math.round((done / total) * 100);
+
+      if (state.tab === 0) {
+        const safetyTips = {
+          Before: ['Store 1 gallon (~3.8 L) of water per person/day for 3+ days.', 'Keep IDs, insurance & cash in a waterproof container.', 'Map 2 evacuation routes to higher ground.'],
+          During: ["Turn Around, Don't Drown: 6 in of water can knock you down.", '12 in (1 ft) of moving water can float most cars.', 'Shut off main power/gas only if dry; move to higher ground.'],
+          After: ['Return only after official all-clear.', 'Avoid downed power lines; boil tap water until safe.', 'Photograph damage before cleanup for claims.']
+        }[state.safetyPhase];
+
+        const nextTwo = state.checklist.filter(i => !i.done).slice(0, 2);
+
+        body.innerHTML = `
+          <div class="hero-card">
+            <svg class="hero-wave" viewBox="0 0 400 60" preserveAspectRatio="none">
+              <path d="M0,30 Q50,5 100,30 T200,30 T300,30 T400,30 L400,60 L0,60 Z" fill="#90E0EF"/>
+            </svg>
+            <div class="live-pill"><span class="pulse-dot"></span> LIVE • WATCH</div>
+            <div class="hero-zone">Zone B • East Riverbank Basin</div>
+            <div class="hero-title">Moderate Flood Watch</div>
+            <div class="metrics-row">
+              <div class="metric-pill"><span>River Level</span><strong>3.4 m</strong></div>
+              <div class="metric-pill"><span>Rainfall</span><strong>48 mm/h</strong></div>
+              <div class="metric-pill"><span>Shelters</span><strong>3 Open</strong></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Preparation Progress</div>
+                <div class="card-sub">${done} of ${total} tasks completed</div>
+              </div>
+              <strong style="color:var(--safe);font-size:16px;">${pct}%</strong>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            ${nextTwo.map(t => `<div class="check-item" onclick="toggleItem('${t.id}')"><div class="check-box"></div><div style="font-size:12px;font-weight:600;">${t.title}</div></div>`).join('')}
+            <div style="text-align:right;margin-top:4px;"><button class="chip active" onclick="switchTab(2)">Open Full Checklist →</button></div>
+          </div>
+
+          <div class="quick-grid">
+            <button class="quick-tile" onclick="openSos()"><span class="qt-icon">🆘</span><strong>SOS Emergency</strong><span>Request rescue</span></button>
+            <button class="quick-tile" onclick="switchTab(1)"><span class="qt-icon">🏫</span><strong>Find Shelter</strong><span>Nearest open camps</span></button>
+            <button class="quick-tile" onclick="switchTab(2)"><span class="qt-icon">✅</span><strong>Safety Kit</strong><span>Preparedness tasks</span></button>
+            <button class="quick-tile" onclick="switchTab(3)"><span class="qt-icon">📘</span><strong>Safety Guides</strong><span>Search articles</span></button>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Flood Safety Information</div></div>
+            <div class="chips-row">
+              ${['Before', 'During', 'After'].map(p => `<button class="chip ${state.safetyPhase === p ? 'active' : ''}" onclick="state.safetyPhase='${p}';render()">${p}</button>`).join('')}
+            </div>
+            ${safetyTips.map(t => `<div style="font-size:12px;margin-bottom:6px;line-height:1.4;">✓ ${t}</div>`).join('')}
+            <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;font-weight:700;color:var(--critical);">📞 Helplines: 112 (Rescue) • 1070 (Flood Control)</div>
+          </div>
+        `;
+      } else if (state.tab === 1) {
+        const list = SHELTERS.filter(s => (!state.shelterOpenOnly || s.open) && (!state.shelterMedOnly || s.med));
+        body.innerHTML = `
+          <div class="chips-row">
+            <button class="chip ${state.shelterOpenOnly ? 'active' : ''}" onclick="state.shelterOpenOnly=!state.shelterOpenOnly;render()">Open Now</button>
+            <button class="chip ${state.shelterMedOnly ? 'active' : ''}" onclick="state.shelterMedOnly=!state.shelterMedOnly;render()">Medical Aid</button>
+          </div>
+          ${list.map(s => `
+            <div class="card">
+              <div class="card-header">
+                <div><div class="card-title">${s.name}</div><div class="card-sub">${s.addr}</div></div>
+                <span class="badge" style="background:${s.open ? 'rgba(16,185,129,0.14);color:#10B981' : 'rgba(239,68,68,0.14);color:#EF4444'}">${s.open ? 'OPEN' : 'FULL'}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;">
+                <span>${s.beds}</span><span style="color:var(--hydro-blue);">${s.dist}</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" style="width:${s.pct}%;background:${s.pct > 90 ? 'var(--critical)' : s.pct > 70 ? 'var(--watch)' : 'var(--safe)'}"></div></div>
+            </div>
+          `).join('')}
+        `;
+      } else if (state.tab === 2) {
+        let sectionHtml = '';
+        if (state.prepareSection === 'Kit') {
+          sectionHtml = state.checklist.map(i => `
+            <div class="check-item ${i.done ? 'done' : ''}" onclick="toggleItem('${i.id}')">
+              <div class="check-box">${i.done ? '✓' : ''}</div>
+              <div><strong style="font-size:13px;">${i.title}</strong><div class="card-sub">${i.sub}</div></div>
+            </div>
+          `).join('');
+        } else if (state.prepareSection === 'During') {
+          sectionHtml = `
+            <div class="card"><div class="card-title">Water Depth Danger Scale (NWS)</div>
+              <p class="card-sub" style="margin-top:6px;">• <strong>6 in (15 cm):</strong> Knocks adults down; stalls cars.<br>• <strong>12 in (30 cm):</strong> Floats & sweeps away most cars.<br>• <strong>18–24 in:</strong> Carries away SUVs & trucks.</p>
+            </div>
+            <div class="card"><div class="card-title">Electrical & Evacuation Rules</div><p class="card-sub" style="margin-top:4px;">Never touch electrical panels in water. Move to upper floors or higher ground immediately.</p></div>
+          `;
+        } else if (state.prepareSection === 'Recovery') {
+          sectionHtml = `
+            <div class="card"><div class="card-title">Post-Flood Recovery</div><p class="card-sub" style="margin-top:4px;">• Wait for official all-clear.<br>• Boil tap water until declared safe.<br>• Dry wet areas within 24–48 hrs to prevent mold.<br>• Photograph damage before cleanup.</p></div>
+          `;
+        } else {
+          sectionHtml = `
+            <div class="card"><div class="card-title">📞 112 — National Emergency</div><div class="card-sub">Police, Fire & Immediate Rescue</div></div>
+            <div class="card"><div class="card-title">🌊 1070 — Flood Control Room</div><div class="card-sub">24/7 Disaster Operations Center</div></div>
+            <div class="card"><div class="card-title">🚑 108 — Emergency Ambulance</div><div class="card-sub">Urgent Medical Care</div></div>
+          `;
+        }
+
+        body.innerHTML = `
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">Preparedness Readiness</div><div class="card-sub">${done} of ${total} tasks • Auto-saved</div></div>
+              <strong style="color:var(--safe);font-size:18px;">${pct}%</strong>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div style="display:flex;gap:8px;">
+              <button class="chip" onclick="resetChecklist('clear')">Clear All</button>
+              <button class="chip" onclick="resetChecklist('defaults')">Restore Defaults</button>
+            </div>
+          </div>
+          <div class="chips-row">
+            ${['Kit', 'During', 'Recovery', 'Contacts'].map(s => `<button class="chip ${state.prepareSection === s ? 'active' : ''}" onclick="state.prepareSection='${s}';render()">${s}</button>`).join('')}
+          </div>
+          ${sectionHtml}
+        `;
+      } else if (state.tab === 3) {
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = ARTICLES.filter(a =>
+          (state.articleCat === 'All' || a.cat === state.articleCat) &&
+          (!q || (a.title + a.body + a.cat + a.src).toLowerCase().includes(q))
+        );
+        body.innerHTML = `
+          <input class="search-input" placeholder="Search flood safety articles..." value="${state.searchQuery}" oninput="state.searchQuery=this.value;render()" />
+          <div class="chips-row">
+            ${['All', 'Preparedness', 'During Flood', 'Evacuation', 'Recovery', 'Health & Water'].map(c => `<button class="chip ${state.articleCat === c ? 'active' : ''}" onclick="state.articleCat='${c}';render()">${c}</button>`).join('')}
+          </div>
+          <div class="card-sub" style="margin-bottom:8px;">Showing ${filtered.length} of ${ARTICLES.length} articles</div>
+          ${filtered.map(a => `
+            <div class="card" style="cursor:pointer;" onclick="openArticle('${a.id}')">
+              <span class="badge" style="background:rgba(0,119,182,0.14);color:#0077B6;">${a.cat}</span>
+              <div class="card-title" style="margin-top:6px;">${a.title}</div>
+              <div class="card-sub" style="margin-top:4px;">${a.src} • Tap to read →</div>
+            </div>
+          `).join('')}
+        `;
+      } else {
+        body.innerHTML = ALERTS.map(a => `
+          <div class="card">
+            <div class="card-header">
+              <span class="badge" style="background:${a.color}22;color:${a.color};">${a.sev}</span>
+              <span class="card-sub">${a.time}</span>
+            </div>
+            <div class="card-title">${a.title}</div>
+            <div class="card-sub" style="margin:4px 0 8px;">${a.desc}</div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;">
+              <span>📍 ${a.zone}</span><span style="color:${a.color};">${a.level}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
